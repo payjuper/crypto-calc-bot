@@ -38,26 +38,31 @@ EXAMPLE_PRICE = {
     "BNB/USDC Short": 923.43
 }
 
-# Store user positions: {user_id: [ {symbol, entry, tp, sl, tp_percent, sl_percent}, ... ]}
+# Store user positions
 user_positions = {}
 
 
-# /start command: show inline strategy buttons + reply keyboard (shortcuts)
+# /start command: show inline strategy buttons + reply keyboard
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # Inline buttons with 📈 (Long) / 📉 (Short)
     inline_keyboard = [
-        [InlineKeyboardButton(symbol, callback_data=symbol)]
+        [InlineKeyboardButton(
+            f"{'📈' if 'Long' in symbol else '📉'} {symbol}", 
+            callback_data=symbol
+        )]
         for symbol in STRATEGY_RISK.keys()
     ]
     inline_markup = InlineKeyboardMarkup(inline_keyboard)
 
-    reply_keyboard = [["Start", "Alert List", "Cancel All"]]
+    # Reply keyboard with emojis
+    reply_keyboard = [["🚀 Start", "📋 Alert List", "🗑️ Cancel All"]]
     reply_markup = ReplyKeyboardMarkup(reply_keyboard, resize_keyboard=True)
 
     await update.message.reply_text("Select a trading pair:", reply_markup=inline_markup)
     await update.message.reply_text("Shortcut menu:", reply_markup=reply_markup)
 
 
-# Handle inline button click (select strategy)
+# Handle inline button click
 async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
@@ -75,7 +80,6 @@ async def button(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def handle_price(update: Update, context: ContextTypes.DEFAULT_TYPE):
     uid = update.effective_user.id
 
-    # Step 1: entry price
     if context.user_data.get("step") == "entry":
         try:
             entry = float(update.message.text)
@@ -87,7 +91,6 @@ async def handle_price(update: Update, context: ContextTypes.DEFAULT_TYPE):
         except ValueError:
             await update.message.reply_text("❗ Invalid number format. Example: 2910.5")
 
-    # Step 2: TP/SL percentages
     elif context.user_data.get("step") == "tp_sl":
         try:
             tp_percent, sl_percent = map(float, update.message.text.split())
@@ -117,7 +120,7 @@ async def handle_price(update: Update, context: ContextTypes.DEFAULT_TYPE):
             user_positions[uid].append(position)
 
             msg = (
-                f"📈 {symbol}\n"
+                f"📌 {symbol}\n"
                 f"Entry Price: {entry}\n"
                 f"🎯 Take Profit: {tp_price} ({tp_percent}%)\n"
                 f"❌ Stop Loss: {sl_price} ({sl_percent}%)"
@@ -130,12 +133,12 @@ async def handle_price(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text("❗ Format error. Example: 10 -5")
 
 
-# Handle shortcuts: Alert List, Cancel All, Start
+# Handle shortcuts
 async def shortcut_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = update.message.text
     uid = update.effective_user.id
 
-    if text == "Alert List":
+    if text == "📋 Alert List":
         if uid not in user_positions or not user_positions[uid]:
             await update.message.reply_text("No positions yet.")
             return
@@ -151,11 +154,11 @@ async def shortcut_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
             keyboard = [[InlineKeyboardButton("❌ Cancel", callback_data=f"cancel_{i}")]]
             await update.message.reply_text(msg, reply_markup=InlineKeyboardMarkup(keyboard))
 
-    elif text == "Cancel All":
+    elif text == "🗑️ Cancel All":
         user_positions[uid] = []
         await update.message.reply_text("❌ All positions cleared.")
 
-    elif text == "Start":
+    elif text == "🚀 Start":
         await start(update, context)
 
 
@@ -182,7 +185,7 @@ if __name__ == "__main__":
     app.add_handler(CallbackQueryHandler(button, pattern="^(?!cancel_)"))
     app.add_handler(CallbackQueryHandler(cancel_position, pattern="^cancel_"))
 
-    app.add_handler(MessageHandler(filters.Regex("^(Start|Alert List|Cancel All)$"), shortcut_handler))
+    app.add_handler(MessageHandler(filters.Regex("^(🚀 Start|📋 Alert List|🗑️ Cancel All)$"), shortcut_handler))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_price))
 
     app.run_polling()
